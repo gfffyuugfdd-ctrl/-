@@ -1,0 +1,1306 @@
+substitutions:
+  name: heatpump-mhi
+  friendly_name: "Heatpump MHI SRK71ZEA-S1"
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  name_add_mac_suffix: false
+  on_boot:
+    priority: 600
+    then:
+      - light.turn_on:
+          id: display_backlight
+          brightness: 100%
+      - display.page.show: page_main
+      - script.execute: wake_screen
+      - component.update: main_display
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+  baud_rate: 115200
+
+api:
+  reboot_timeout: 0s
+  encryption:
+    key: "wZOy9vXl0hwfRC7x1IugAS7m1s452Pb7dwET21ElqDI="
+
+ota:
+  - platform: esphome
+    password: "heatpump_ota_pass"
+
+wifi:
+  output_power: 15dB
+  reboot_timeout: 0s
+  ssid: HUAWEI-A1-2WMYH3_HiLink
+  password: 90283989voW
+  ap:
+    ssid: "Heatpump-MHI-Fallback"
+    password: "fallbackpassword"
+
+captive_portal:
+
+web_server:
+  port: 80
+  version: 3
+  local: true
+
+spi:
+  - id: spi_bus
+    clk_pin: GPIO18
+    mosi_pin: GPIO23
+    miso_pin: GPIO19
+
+one_wire:
+  - platform: gpio
+    pin: GPIO4
+    id: dallas_bus
+
+font:
+  - file: "gfonts://Roboto@700"
+    id: font_title
+    size: 16
+    glyphs: ' !()+,-./0123456789:<>ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя°%'
+  - file: "gfonts://Roboto@500"
+    id: font_main
+    size: 14
+    glyphs: ' !()+,-./0123456789:<>ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя°%–'
+  - file: "gfonts://Roboto@400"
+    id: font_small
+    size: 12
+    glyphs: ' !()+,-./0123456789:<>ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя°%–'
+  - file: "gfonts://Roboto@700"
+    id: font_big
+    size: 22
+    glyphs: ' +-.0123456789:°C%'
+
+output:
+  - platform: ledc
+    pin: GPIO13
+    id: backlight_pwm
+
+light:
+  - platform: monochromatic
+    output: backlight_pwm
+    name: "Display Backlight"
+    id: display_backlight
+    restore_mode: ALWAYS_ON
+
+globals:
+  - id: system_running
+    type: bool
+    restore_value: true
+    initial_value: 'false'
+  - id: alarm_active
+    type: bool
+    restore_value: false
+    initial_value: 'false'
+  - id: alarm_reason
+    type: std::string
+    restore_value: false
+    initial_value: '"НОРМА"'
+  - id: freeze_protect_active
+    type: bool
+    restore_value: false
+    initial_value: 'false'
+  - id: defrost_active
+    type: bool
+    restore_value: false
+    initial_value: 'false'
+  - id: boiler_block_active
+    type: bool
+    restore_value: false
+    initial_value: 'false'
+  - id: tt_overheat_active
+    type: bool
+    restore_value: false
+    initial_value: 'false'
+  - id: tt_sensor_fault
+    type: bool
+    restore_value: false
+    initial_value: 'false'
+  - id: tt_nan_sec
+    type: int
+    restore_value: false
+    initial_value: '0'
+  - id: tt_overheat_muted
+    type: bool
+    restore_value: false
+    initial_value: 'false'
+  - id: pump_runon_sec
+    type: int
+    restore_value: false
+    initial_value: '0'
+  - id: no_flow_freeze_sec
+    type: int
+    restore_value: false
+    initial_value: '0'
+  - id: dry_run_sec
+    type: int
+    restore_value: false
+    initial_value: '0'
+  - id: work_no_flow_sec
+    type: int
+    restore_value: false
+    initial_value: '0'
+  - id: lp_low_sec
+    type: int
+    restore_value: false
+    initial_value: '0'
+  - id: screen_remaining_sec
+    type: int
+    restore_value: false
+    initial_value: '60'
+  - id: thi_a_temp
+    type: float
+    restore_value: false
+    initial_value: '35.0'
+  - id: thi_a_ohms
+    type: int
+    restore_value: false
+    initial_value: '3370'
+  - id: inverter_power_pct
+    type: int
+    restore_value: false
+    initial_value: '0'
+  - id: cal_mode
+    type: bool
+    restore_value: false
+    initial_value: 'false'
+  - id: cal_step
+    type: int
+    restore_value: false
+    initial_value: '0'
+  - id: cal_last_ms
+    type: uint32_t
+    restore_value: false
+    initial_value: '0'
+  - id: cal_x_min
+    type: int
+    restore_value: true
+    initial_value: '250'
+  - id: cal_x_max
+    type: int
+    restore_value: true
+    initial_value: '3850'
+  - id: cal_y_min
+    type: int
+    restore_value: true
+    initial_value: '300'
+  - id: cal_y_max
+    type: int
+    restore_value: true
+    initial_value: '3850'
+  - id: cal_swap_xy
+    type: bool
+    restore_value: true
+    initial_value: 'false'
+  - id: cal_p_raw_x
+    type: int[5]
+    restore_value: false
+  - id: cal_p_raw_y
+    type: int[5]
+    restore_value: false
+  - id: last_raw_x
+    type: int
+    restore_value: false
+    initial_value: '0'
+  - id: last_raw_y
+    type: int
+    restore_value: false
+    initial_value: '0'
+  - id: last_scr_x
+    type: int
+    restore_value: false
+    initial_value: '0'
+  - id: last_scr_y
+    type: int
+    restore_value: false
+    initial_value: '0'
+
+spi_device:
+  - id: mcp41010_dev
+    spi_id: spi_bus
+    cs_pin: GPIO5
+    data_rate: 1MHz
+    spi_mode: 0
+
+number:
+  - platform: template
+    name: "Target Water Temp"
+    id: target_water_temp
+    min_value: 25.0
+    max_value: 55.0
+    step: 0.5
+    initial_value: 42.0
+    unit_of_measurement: "°C"
+    optimistic: true
+    restore_value: true
+    on_value:
+      then:
+        - component.update: main_display
+
+  - platform: template
+    name: "Max Buffer Temp"
+    id: max_buffer_temp
+    min_value: 40.0
+    max_value: 65.0
+    step: 1.0
+    initial_value: 52.0
+    unit_of_measurement: "°C"
+    optimistic: true
+    restore_value: true
+    on_value:
+      then:
+        - component.update: main_display
+
+  - platform: template
+    name: "TT Boiler Stop Temp"
+    id: tt_boiler_stop_temp
+    min_value: 40.0
+    max_value: 75.0
+    step: 1.0
+    initial_value: 55.0
+    unit_of_measurement: "°C"
+    optimistic: true
+    restore_value: true
+    on_value:
+      then:
+        - component.update: main_display
+
+  - platform: template
+    name: "TT Boiler Alarm Temp"
+    id: tt_boiler_alarm_temp
+    min_value: 70.0
+    max_value: 110.0
+    step: 1.0
+    initial_value: 95.0
+    unit_of_measurement: "°C"
+    optimistic: true
+    restore_value: true
+    on_value:
+      then:
+        - component.update: main_display
+
+  - platform: template
+    name: "Freon Stop Temp"
+    id: freon_stop_temp
+    min_value: 60.0
+    max_value: 90.0
+    step: 1.0
+    initial_value: 75.0
+    unit_of_measurement: "°C"
+    optimistic: true
+    restore_value: true
+    on_value:
+      then:
+        - component.update: main_display
+
+  - platform: template
+    name: "HX Thaw Target Temp"
+    id: hx_thaw_temp
+    min_value: 8.0
+    max_value: 25.0
+    step: 0.5
+    initial_value: 12.0
+    unit_of_measurement: "°C"
+    optimistic: true
+    restore_value: true
+    on_value:
+      then:
+        - component.update: main_display
+
+  - platform: template
+    name: "Pump Run-on Minutes"
+    id: pump_runon_min
+    min_value: 1
+    max_value: 60
+    step: 1
+    initial_value: 10
+    unit_of_measurement: "min"
+    optimistic: true
+    restore_value: true
+    on_value:
+      then:
+        - component.update: main_display
+
+  - platform: template
+    name: "Screen Sleep Timeout"
+    id: screen_timeout_sec
+    min_value: 0
+    max_value: 600
+    step: 10
+    initial_value: 60
+    unit_of_measurement: "s"
+    optimistic: true
+    restore_value: true
+    on_value:
+      then:
+        - script.execute: wake_screen
+        - component.update: main_display
+
+binary_sensor:
+  - platform: gpio
+    pin:
+      number: GPIO32
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    name: "Water Flow Switch D32"
+    id: flow_switch
+    filters:
+      - delayed_on: 500ms
+      - delayed_off: 500ms
+
+  - platform: gpio
+    pin:
+      number: GPIO27
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    name: "Dry Run Sensor D27"
+    id: dry_run_switch
+    filters:
+      - delayed_on: 500ms
+      - delayed_off: 500ms
+
+  - platform: gpio
+    pin:
+      number: GPIO33
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    name: "HP Pressure Switch D33"
+    id: hp_pressure_switch
+    filters:
+      - delayed_off: 300ms
+    on_release:
+      then:
+        - lambda: |-
+            id(alarm_active) = true;
+            id(alarm_reason) = "АВАРИЯ HP (D33)";
+        - script.execute: emergency_stop
+
+  - platform: gpio
+    pin:
+      number: GPIO14
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    name: "LP Pressure Switch D14"
+    id: lp_pressure_switch
+    filters:
+      - delayed_on: 500ms
+      - delayed_off: 500ms
+
+  - platform: gpio
+    pin:
+      number: GPIO17
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    name: "MHI Status Opto D17"
+    id: mhi_status_opto
+    filters:
+      - delayed_on: 300ms
+      - delayed_off: 300ms
+
+sensor:
+  - platform: dallas_temp
+    one_wire_id: dallas_bus
+    index: 0
+    name: "T1 MHI Supply Water"
+    id: temp_supply
+    update_interval: 3s
+
+  - platform: dallas_temp
+    one_wire_id: dallas_bus
+    index: 1
+    name: "T2 MHI Return Water"
+    id: temp_return
+    update_interval: 3s
+
+  - platform: dallas_temp
+    one_wire_id: dallas_bus
+    index: 2
+    name: "T3 Buffer"
+    id: temp_buffer_top
+    update_interval: 5s
+
+  - platform: dallas_temp
+    one_wire_id: dallas_bus
+    index: 3
+    name: "T4 TT Boiler Supply"
+    id: temp_tt_boiler
+    update_interval: 5s
+
+  - platform: dallas_temp
+    one_wire_id: dallas_bus
+    index: 4
+    name: "T5 Freon Discharge"
+    id: temp_freon
+    update_interval: 3s
+
+  - platform: template
+    name: "Screen Remaining Time"
+    id: screen_remaining_sensor
+    unit_of_measurement: "s"
+    lambda: 'return id(screen_remaining_sec);'
+    update_interval: 2s
+
+  - platform: template
+    name: "Thi-A Emulated Temp"
+    id: thi_a_sensor
+    unit_of_measurement: "°C"
+    lambda: 'return id(thi_a_temp);'
+    update_interval: 3s
+
+  - platform: wifi_signal
+    name: "WiFi Signal"
+    id: wifi_rssi
+    update_interval: 30s
+
+
+debug:
+  update_interval: 10s
+
+text_sensor:
+  - platform: debug
+    reset_reason:
+      name: "ESP Reset Reason"
+      id: sys_reset_reason
+  - platform: wifi_info
+    ip_address:
+      name: "ESP IP Address"
+      id: esp_ip
+switch:
+  - platform: gpio
+    pin: GPIO25
+    name: "Relay Circulation Pump D25"
+    id: relay_pump
+    restore_mode: ALWAYS_OFF
+    on_turn_off:
+      - if:
+          condition:
+            lambda: 'return id(dry_run_switch).state && (id(freeze_protect_active) || id(pump_runon_sec) > 0);'
+          then:
+            - switch.turn_on: relay_pump
+          else:
+            - if:
+                condition:
+                  lambda: 'return !id(system_running);'
+                then:
+                  - switch.turn_off: opto_mhi_enable
+
+  - platform: gpio
+    pin: GPIO16
+    name: "Opto MHI Enable CNT D16"
+    id: opto_mhi_enable
+    restore_mode: ALWAYS_OFF
+
+  - platform: gpio
+    pin: GPIO26
+    name: "Relay TT Overheat D26"
+    id: relay_tt_overheat
+    restore_mode: ALWAYS_OFF
+
+  - platform: template
+    name: "Mute TT Overheat Alarm"
+    id: tt_alarm_mute_sw
+    lambda: 'return id(tt_overheat_muted);'
+    turn_on_action:
+      - lambda: 'id(tt_overheat_muted) = true;'
+      - switch.turn_off: relay_tt_overheat
+      - component.update: main_display
+    turn_off_action:
+      - lambda: 'id(tt_overheat_muted) = false;'
+      - component.update: main_display
+
+  - platform: template
+    name: "Heatpump Master Start"
+    id: master_enable
+    lambda: 'return id(system_running);'
+    turn_on_action:
+      - if:
+          condition:
+            lambda: 'return !id(alarm_active);'
+          then:
+            - if:
+                condition:
+                  binary_sensor.is_off: dry_run_switch
+                then:
+                  - lambda: |-
+                      id(alarm_active) = true;
+                      id(alarm_reason) = "СУХОЙ ХОД (D27)";
+                  - script.execute: emergency_stop
+                else:
+                  - lambda: |-
+                      id(system_running) = true;
+                      id(lp_low_sec) = 0;
+                  - switch.turn_on: relay_pump
+                  - delay: 10s
+                  - if:
+                      condition:
+                        and:
+                          - binary_sensor.is_on: flow_switch
+                          - binary_sensor.is_on: dry_run_switch
+                      then:
+                        - switch.turn_on: opto_mhi_enable
+                      else:
+                        - lambda: |-
+                            id(alarm_active) = true;
+                            if (!id(dry_run_switch).state) id(alarm_reason) = "СУХОЙ ХОД (D27)";
+                            else id(alarm_reason) = "НЕТ ПРОТОКА (10с)";
+                        - script.execute: emergency_stop
+      - component.update: main_display
+    turn_off_action:
+      - lambda: |-
+          id(system_running) = false;
+          id(lp_low_sec) = 0;
+      - switch.turn_off: opto_mhi_enable
+      - script.execute: set_thi_a_stop
+      - if:
+          condition:
+            lambda: 'return !id(freeze_protect_active) && id(pump_runon_sec) <= 0;'
+          then:
+            - switch.turn_off: relay_pump
+      - component.update: main_display
+
+button:
+  - platform: template
+    name: "Start Touchscreen Calibration"
+    id: btn_start_cal
+    on_press:
+      - script.execute: start_calibration
+script:
+  - id: wake_screen
+    mode: restart
+    then:
+      - light.turn_on:
+          id: display_backlight
+          brightness: 100%
+      - lambda: 'id(screen_remaining_sec) = (int)id(screen_timeout_sec).state;'
+
+  - id: set_thi_a_stop
+    mode: single
+    then:
+      - lambda: |-
+          id(thi_a_temp) = 35.0f;
+          id(inverter_power_pct) = 0;
+          id(thi_a_ohms) = 3370;
+          uint8_t wiper = 35;
+          id(mcp41010_dev).enable();
+          id(mcp41010_dev).write_byte(0x11);
+          id(mcp41010_dev).write_byte(wiper);
+          id(mcp41010_dev).disable();
+
+  - id: update_thi_a_dac
+    mode: single
+    then:
+      - lambda: |-
+          float t = id(thi_a_temp);
+          if (t < 15.0f) t = 15.0f;
+          if (t > 35.0f) t = 35.0f;
+          float tk = t + 273.15f;
+          float r_ntc = 5000.0f * expf(3470.0f * (1.0f / tk - 1.0f / 298.15f));
+          id(thi_a_ohms) = (int)r_ntc;
+          float r_pot = r_ntc - 2000.0f;
+          if (r_pot < 50.0f) r_pot = 50.0f;
+          if (r_pot > 9950.0f) r_pot = 9950.0f;
+          uint8_t wiper = (uint8_t)((r_pot / 10000.0f) * 255.0f);
+          id(mcp41010_dev).enable();
+          id(mcp41010_dev).write_byte(0x11);
+          id(mcp41010_dev).write_byte(wiper);
+          id(mcp41010_dev).disable();
+
+  - id: emergency_stop
+    mode: single
+    then:
+      - lambda: |-
+          id(system_running) = false;
+          id(lp_low_sec) = 0;
+      - switch.turn_off: opto_mhi_enable
+      - script.execute: set_thi_a_stop
+      - if:
+          condition:
+            lambda: 'return !id(freeze_protect_active) || !id(dry_run_switch).state;'
+          then:
+            - switch.turn_off: relay_pump
+      - script.execute: wake_screen
+      - component.update: main_display
+
+  - id: start_calibration
+    mode: restart
+    then:
+      - light.turn_on:
+          id: display_backlight
+          brightness: 100%
+      - lambda: |-
+          id(screen_remaining_sec) = 120;
+          id(cal_mode) = true;
+          id(cal_step) = 0;
+          id(cal_last_ms) = millis();
+      - display.page.show: page_calibrate
+      - component.update: main_display
+
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          if (!id(cal_mode) && id(screen_timeout_sec).state > 0 && id(display_backlight).current_values.is_on()) {
+            if (id(screen_remaining_sec) > 0) {
+              id(screen_remaining_sec)--;
+            } else {
+              id(display_backlight).turn_off().perform();
+            }
+          }
+
+          float t_sup = id(temp_supply).state;
+          float t_ret = id(temp_return).state;
+          float t_btop = id(temp_buffer_top).state;
+          float t_tt = id(temp_tt_boiler).state;
+          float t_freon = id(temp_freon).state;
+
+          if (!id(dry_run_switch).state && (id(system_running) || id(relay_pump).state || id(freeze_protect_active) || id(pump_runon_sec) > 0)) {
+            id(dry_run_sec)++;
+            if (id(dry_run_sec) >= 3) {
+              id(freeze_protect_active) = false;
+              id(pump_runon_sec) = 0;
+              id(alarm_active) = true;
+              id(alarm_reason) = "АВАРИЯ: СУХОЙ ХОД";
+              id(emergency_stop).execute();
+            }
+          } else {
+            id(dry_run_sec) = 0;
+          }
+
+          // 1.25. Контроль протока (D32) во время работы компрессора (задержка 3 сек)
+          if (id(system_running) && id(opto_mhi_enable).state && !id(alarm_active) && !id(boiler_block_active)) {
+            if (!id(flow_switch).state) {
+              id(work_no_flow_sec)++;
+              if (id(work_no_flow_sec) >= 3) {
+                id(alarm_active) = true;
+                id(alarm_reason) = "АВАРИЯ: НЕТ ПРОТОКА";
+                id(emergency_stop).execute();
+              }
+            } else {
+              id(work_no_flow_sec) = 0;
+            }
+          } else {
+            id(work_no_flow_sec) = 0;
+          }
+
+          if (id(system_running) && id(opto_mhi_enable).state && !id(alarm_active) && !id(boiler_block_active)) {
+            if (!id(lp_pressure_switch).state) {
+              id(lp_low_sec)++;
+              if (id(lp_low_sec) >= 20) {
+                id(alarm_active) = true;
+                id(alarm_reason) = "АВАРИЯ LP (D14)";
+                id(emergency_stop).execute();
+              }
+            } else {
+              id(lp_low_sec) = 0;
+            }
+          } else {
+            id(lp_low_sec) = 0;
+          }
+
+          float tt_alarm_lim = id(tt_boiler_alarm_temp).state;
+          if (std::isnan(t_tt)) {
+            if (id(tt_nan_sec) < 10) {
+              id(tt_nan_sec)++;
+            } else if (!id(tt_sensor_fault)) {
+              id(tt_sensor_fault) = true;
+              id(tt_overheat_muted) = false;
+              id(wake_screen).execute();
+            }
+          } else {
+            id(tt_nan_sec) = 0;
+            if (id(tt_sensor_fault)) {
+              id(tt_sensor_fault) = false;
+              if (t_tt <= (tt_alarm_lim - 3.0f)) {
+                id(tt_overheat_muted) = false;
+              }
+            }
+          }
+
+          if (!std::isnan(t_tt) && t_tt >= tt_alarm_lim) {
+            if (!id(tt_overheat_active)) {
+              id(tt_overheat_active) = true;
+              id(tt_overheat_muted) = false;
+              id(wake_screen).execute();
+            }
+          } else if (id(tt_overheat_active) && !std::isnan(t_tt) && t_tt <= (tt_alarm_lim - 3.0f)) {
+            id(tt_overheat_active) = false;
+            id(tt_overheat_muted) = false;
+          }
+
+          if (id(tt_overheat_active) || id(tt_sensor_fault)) {
+            if (!id(tt_overheat_muted)) {
+              if (!id(relay_tt_overheat).state) {
+                id(relay_tt_overheat).turn_on();
+              }
+            } else {
+              if (id(relay_tt_overheat).state) {
+                id(relay_tt_overheat).turn_off();
+              }
+            }
+          } else {
+            if (id(relay_tt_overheat).state) {
+              id(relay_tt_overheat).turn_off();
+            }
+          }
+
+          if (!std::isnan(t_sup) && t_sup < 7.0f && id(dry_run_switch).state) {
+            if (!id(freeze_protect_active)) {
+              id(freeze_protect_active) = true;
+              id(no_flow_freeze_sec) = 0;
+              id(alarm_active) = true;
+              id(alarm_reason) = "ЗАМОРОЗКА ТО < 7°C";
+              id(system_running) = false;
+              id(opto_mhi_enable).turn_off();
+              id(thi_a_temp) = 35.0f;
+              id(inverter_power_pct) = 0;
+              id(wake_screen).execute();
+            }
+            id(relay_pump).turn_on();
+            id(pump_runon_sec) = (int)(id(pump_runon_min).state * 60);
+
+            if (!id(flow_switch).state) {
+              id(no_flow_freeze_sec)++;
+              if (id(no_flow_freeze_sec) >= 15) {
+                id(freeze_protect_active) = false;
+                id(pump_runon_sec) = 0;
+                id(alarm_reason) = "НЕТ ПРОТОКА ПРИ ОТТАЙКЕ";
+                id(relay_pump).turn_off();
+              }
+            } else {
+              id(no_flow_freeze_sec) = 0;
+            }
+          } else if (id(freeze_protect_active)) {
+            if (!std::isnan(t_sup) && t_sup >= id(hx_thaw_temp).state) {
+              id(freeze_protect_active) = false;
+              id(pump_runon_sec) = (int)(id(pump_runon_min).state * 60);
+            } else if (id(dry_run_switch).state) {
+              id(relay_pump).turn_on();
+            }
+          }
+
+          if (!id(freeze_protect_active) && id(pump_runon_sec) > 0) {
+            id(pump_runon_sec)--;
+            if (id(pump_runon_sec) == 0 && !id(system_running)) {
+              id(relay_pump).turn_off();
+            }
+          }
+
+          bool tt_cond = (!std::isnan(t_tt) && t_tt >= id(tt_boiler_stop_temp).state);
+          bool tt_clear = (std::isnan(t_tt) || t_tt <= (id(tt_boiler_stop_temp).state - 7.0f));
+          if (tt_cond && !id(boiler_block_active)) {
+            id(boiler_block_active) = true;
+            id(lp_low_sec) = 0;
+            id(opto_mhi_enable).turn_off();
+            id(thi_a_temp) = 35.0f;
+            id(inverter_power_pct) = 0;
+            if (!id(freeze_protect_active) && id(pump_runon_sec) <= 0) {
+              id(relay_pump).turn_off();
+            }
+          } else if (id(boiler_block_active) && tt_clear) {
+            id(boiler_block_active) = false;
+            if (id(system_running) && !id(alarm_active) && id(dry_run_switch).state) {
+              id(lp_low_sec) = 0;
+              id(relay_pump).turn_on();
+              id(opto_mhi_enable).turn_on();
+            }
+          }
+
+          if (!std::isnan(t_sup) && !std::isnan(t_ret) && id(relay_pump).state && (t_ret - t_sup) > 2.5f) {
+            id(defrost_active) = true;
+          } else {
+            id(defrost_active) = false;
+          }
+
+          if (id(system_running) && !id(alarm_active) && !id(boiler_block_active) && !id(freeze_protect_active)) {
+            if (!std::isnan(t_freon) && t_freon >= id(freon_stop_temp).state) {
+              id(alarm_active) = true;
+              id(alarm_reason) = "ПЕРЕГРЕВ ФРЕОНА!";
+              id(emergency_stop).execute();
+            } else {
+              float t_ctrl = t_ret;
+              if (!std::isnan(t_btop) && (std::isnan(t_ctrl) || t_btop > t_ctrl)) t_ctrl = t_btop;
+              float target = id(target_water_temp).state;
+              float max_buf = id(max_buffer_temp).state;
+
+              if ((!std::isnan(t_btop) && t_btop >= max_buf) || (!std::isnan(t_ctrl) && t_ctrl >= target)) {
+                id(thi_a_temp) = 35.0f;
+                id(inverter_power_pct) = 0;
+              } else if (!std::isnan(t_ctrl)) {
+                float diff = target - t_ctrl;
+                if (diff > 6.0f) {
+                  id(thi_a_temp) = 16.0f;
+                  id(inverter_power_pct) = 100;
+                } else if (diff >= 0.0f) {
+                  float ratio = diff / 6.0f;
+                  id(thi_a_temp) = 27.0f - ratio * 11.0f;
+                  id(inverter_power_pct) = (int)(20.0f + ratio * 80.0f);
+                }
+              }
+
+              if (!std::isnan(t_freon) && t_freon > 68.0f && id(thi_a_temp) < 32.0f) {
+                id(thi_a_temp) += 3.0f;
+                if (id(inverter_power_pct) > 30) id(inverter_power_pct) -= 25;
+              }
+            }
+          } else {
+            id(thi_a_temp) = 35.0f;
+            id(inverter_power_pct) = 0;
+          }
+      - script.execute: update_thi_a_dac
+      - component.update: main_display
+color:
+  - id: col_bg
+    hex: "0D131A"
+  - id: col_header
+    hex: "1B263B"
+  - id: col_card
+    hex: "162130"
+  - id: col_white
+    hex: "FFFFFF"
+  - id: col_gray
+    hex: "94A3B8"
+  - id: col_green
+    hex: "22C55E"
+  - id: col_red
+    hex: "EF4444"
+  - id: col_orange
+    hex: "F59E0B"
+  - id: col_blue
+    hex: "2563EB"
+  - id: col_cyan
+    hex: "06B6D4"
+
+display:
+  - platform: ili9xxx
+    model: ILI9341
+    id: main_display
+    spi_id: spi_bus
+    data_rate: 10MHz
+    cs_pin: GPIO15
+    dc_pin: GPIO2
+    reset_pin: GPIO22
+    color_palette: 8BIT
+    invert_colors: false
+    rotation: 0
+    update_interval: 2s
+    pages:
+      - id: page_main
+        lambda: |-
+          it.fill(id(col_bg));
+          it.filled_rectangle(0, 0, 240, 32, id(col_header));
+          it.print(8, 7, id(font_title), id(col_white), "ГЛАВНАЯ (1/4)");
+
+          if (id(screen_timeout_sec).state > 0) {
+            it.printf(132, 9, id(font_small), id(col_gray), "%dс", id(screen_remaining_sec));
+          }
+          it.filled_rectangle(166, 3, 70, 26, id(col_blue));
+          it.print(201, 8, id(font_small), id(col_white), TextAlign::TOP_CENTER, "МЕНЮ >");
+
+          if (id(tt_overheat_active)) {
+            it.filled_rectangle(6, 36, 228, 26, id(col_red));
+            it.print(120, 41, id(font_main), id(col_white), TextAlign::TOP_CENTER, "ПЕРЕГРЕВ ТТ-КОТЛА!");
+          } else if (id(tt_sensor_fault)) {
+            it.filled_rectangle(6, 36, 228, 26, id(col_red));
+            it.print(120, 41, id(font_main), id(col_white), TextAlign::TOP_CENTER, "ОБРЫВ ДАТЧИКА ТТК!");
+          } else if (id(alarm_active)) {
+            it.filled_rectangle(6, 36, 228, 26, id(col_red));
+            it.printf(120, 41, id(font_main), id(col_white), TextAlign::TOP_CENTER, "%s", id(alarm_reason).c_str());
+          } else if (id(boiler_block_active)) {
+            it.filled_rectangle(6, 36, 228, 26, id(col_orange));
+            it.print(120, 41, id(font_main), id(col_bg), TextAlign::TOP_CENTER, "БЛОК: ТТ-КОТЁЛ");
+          } else if (id(defrost_active)) {
+            it.filled_rectangle(6, 36, 228, 26, id(col_cyan));
+            it.print(120, 41, id(font_main), id(col_bg), TextAlign::TOP_CENTER, "ОТТАЙКА (БУФЕР)");
+          } else if (id(pump_runon_sec) > 0 && !id(system_running)) {
+            it.filled_rectangle(6, 36, 228, 26, id(col_orange));
+            it.printf(120, 41, id(font_main), id(col_bg), TextAlign::TOP_CENTER, "ВЫБЕГ НАСОСА: %d:%02d", id(pump_runon_sec)/60, id(pump_runon_sec)%60);
+          } else if (id(system_running)) {
+            it.filled_rectangle(6, 36, 228, 26, id(col_green));
+            it.printf(120, 41, id(font_main), id(col_bg), TextAlign::TOP_CENTER, "НАГРЕВ (М: %d%%)", id(inverter_power_pct));
+          } else {
+            it.filled_rectangle(6, 36, 228, 26, id(col_card));
+            it.print(120, 41, id(font_main), id(col_gray), TextAlign::TOP_CENTER, "ОЖИДАНИЕ");
+          }
+
+          it.filled_rectangle(6, 66, 228, 134, id(col_card));
+          it.printf(12, 74, id(font_main), id(col_white), "Подача воды:   %.1f°C", id(temp_supply).state);
+          it.printf(12, 99, id(font_main), id(col_white), "Обратка воды:  %.1f°C", id(temp_return).state);
+          it.printf(12, 124, id(font_main), id(col_white), "Буфер:         %.1f°C", id(temp_buffer_top).state);
+          auto tt_col = (id(tt_overheat_active) || id(tt_sensor_fault)) ? id(col_red) : id(col_white);
+          it.printf(12, 149, id(font_main), tt_col, "ТТ котёл:      %.1f°C", id(temp_tt_boiler).state);
+          auto f_col = (!std::isnan(id(temp_freon).state) && id(temp_freon).state > 68.0f) ? id(col_orange) : id(col_cyan);
+          it.printf(12, 174, id(font_main), f_col, "Фреон R410A:   %.1f°C", id(temp_freon).state);
+
+          it.filled_rectangle(6, 206, 228, 46, id(col_header));
+          it.printf(120, 212, id(font_main), id(col_white), TextAlign::TOP_CENTER, "Цель воды: %.1f°C", id(target_water_temp).state);
+          it.printf(120, 231, id(font_small), id(col_cyan), TextAlign::TOP_CENTER, "(Эмулятор Thi-A: %.1f°C)", id(thi_a_temp));
+
+          it.filled_rectangle(6, 258, 52, 56, id(col_header));
+          it.print(32, 273, id(font_big), id(col_white), TextAlign::TOP_CENTER, "-");
+
+          if ((id(tt_overheat_active) || id(tt_sensor_fault)) && !id(tt_overheat_muted)) {
+            it.filled_rectangle(64, 258, 112, 56, id(col_red));
+            it.print(120, 277, id(font_title), id(col_white), TextAlign::TOP_CENTER, "ОТКЛ. РЕЛЕ");
+          } else if (id(alarm_active)) {
+            it.filled_rectangle(64, 258, 112, 56, id(col_orange));
+            it.print(120, 277, id(font_title), id(col_bg), TextAlign::TOP_CENTER, "СБРОС");
+          } else if (id(system_running)) {
+            it.filled_rectangle(64, 258, 112, 56, id(col_red));
+            it.print(120, 277, id(font_title), id(col_white), TextAlign::TOP_CENTER, "СТОП");
+          } else {
+            it.filled_rectangle(64, 258, 112, 56, id(col_green));
+            it.print(120, 277, id(font_title), id(col_bg), TextAlign::TOP_CENTER, "СТАРТ");
+          }
+
+          it.filled_rectangle(182, 258, 52, 56, id(col_header));
+          it.print(208, 273, id(font_big), id(col_white), TextAlign::TOP_CENTER, "+");
+
+      - id: page_freon
+        lambda: |-
+          it.fill(id(col_bg));
+          it.filled_rectangle(0, 0, 240, 32, id(col_header));
+          it.print(8, 7, id(font_title), id(col_white), "ФРЕОН (2/4)");
+          it.filled_rectangle(166, 3, 70, 26, id(col_blue));
+          it.print(201, 8, id(font_small), id(col_white), TextAlign::TOP_CENTER, "МЕНЮ >");
+
+          float t_f = id(temp_freon).state;
+          float t_s = id(temp_supply).state;
+          float t_r = id(temp_return).state;
+          float dt_fs = t_f - t_s;
+          float dt_sr = t_s - t_r;
+
+          it.filled_rectangle(6, 40, 228, 92, id(col_card));
+          it.printf(12, 48, id(font_main), id(col_cyan), "Т Фреона: %.1f°C", t_f);
+          it.printf(12, 74, id(font_main), id(col_white), "dT Фреон-Подача: %.1f°C", dt_fs);
+          it.printf(12, 100, id(font_main), id(col_white), "dT Подача-Обратка: %.1f°C", dt_sr);
+
+          it.filled_rectangle(6, 140, 228, 170, id(col_card));
+          it.print(12, 148, id(font_small), id(col_gray), "ДИАГНОСТИКА R410A:");
+
+          if (std::isnan(t_f) || std::isnan(t_s) || std::isnan(t_r)) {
+            it.print(12, 172, id(font_main), id(col_orange), "Нет данных датчиков");
+          } else if (t_f >= id(freon_stop_temp).state) {
+            it.print(12, 172, id(font_main), id(col_red), "КРИТИЧЕСКИЙ ПЕРЕГРЕВ");
+            it.print(12, 198, id(font_small), id(col_white), "Компрессор остановлен.");
+            it.print(12, 216, id(font_small), id(col_white), "Проверить проток/заправку.");
+          } else if (t_f > 66.0f && dt_sr > 7.5f) {
+            it.print(12, 172, id(font_main), id(col_orange), "СЛАБЫЙ ПРОТОК ВОДЫ");
+            it.print(12, 198, id(font_small), id(col_white), "Прочистить косой фильтр,");
+            it.print(12, 216, id(font_small), id(col_white), "удалить воздух из контура.");
+          } else if (dt_fs > 22.0f && dt_sr < 2.5f) {
+            it.print(12, 172, id(font_main), id(col_orange), "УТЕЧКА / ЗАСОР ЭРВ");
+            it.print(12, 198, id(font_small), id(col_white), "Высокий перегрев газа при");
+            it.print(12, 216, id(font_small), id(col_white), "слабом нагреве воды.");
+          } else if (dt_fs < 5.0f && dt_sr < 2.5f) {
+            it.print(12, 172, id(font_main), id(col_orange), "НЕДОЗАПРАВКА / МАЛ. ОБОР.");
+            it.print(12, 198, id(font_small), id(col_white), "Слабый перегрев газа.");
+            it.print(12, 216, id(font_small), id(col_white), "Проверить давление R410A.");
+          } else {
+            it.print(12, 172, id(font_main), id(col_green), "НОРМА ЗАПРАВКИ R410A");
+            it.print(12, 198, id(font_small), id(col_white), "Количество фреона и");
+            it.print(12, 216, id(font_small), id(col_white), "проток воды в норме.");
+          }
+      - id: page_settings
+        lambda: |-
+          it.fill(id(col_bg));
+          it.filled_rectangle(0, 0, 240, 32, id(col_header));
+          it.print(8, 7, id(font_title), id(col_white), "УСТАВКИ (3/4)");
+          it.filled_rectangle(166, 3, 70, 26, id(col_blue));
+          it.print(201, 8, id(font_small), id(col_white), TextAlign::TOP_CENTER, "МЕНЮ >");
+
+          it.printf(8, 44, id(font_main), id(col_white), "Макс. Буфер: %.0f°C", id(max_buffer_temp).state);
+          it.filled_rectangle(164, 36, 32, 28, id(col_header));
+          it.print(180, 41, id(font_title), id(col_white), TextAlign::TOP_CENTER, "-");
+          it.filled_rectangle(202, 36, 32, 28, id(col_header));
+          it.print(218, 41, id(font_title), id(col_white), TextAlign::TOP_CENTER, "+");
+
+          it.printf(8, 82, id(font_main), id(col_white), "Стоп ТТ: %.0f°C", id(tt_boiler_stop_temp).state);
+          it.filled_rectangle(164, 74, 32, 28, id(col_header));
+          it.print(180, 79, id(font_title), id(col_white), TextAlign::TOP_CENTER, "-");
+          it.filled_rectangle(202, 74, 32, 28, id(col_header));
+          it.print(218, 79, id(font_title), id(col_white), TextAlign::TOP_CENTER, "+");
+
+          it.printf(8, 120, id(font_main), id(col_orange), "Авар. ТТ: %.0f°C", id(tt_boiler_alarm_temp).state);
+          it.filled_rectangle(164, 112, 32, 28, id(col_header));
+          it.print(180, 117, id(font_title), id(col_white), TextAlign::TOP_CENTER, "-");
+          it.filled_rectangle(202, 112, 32, 28, id(col_header));
+          it.print(218, 117, id(font_title), id(col_white), TextAlign::TOP_CENTER, "+");
+
+          it.printf(8, 158, id(font_main), id(col_white), "Стоп Фреон: %.0f°C", id(freon_stop_temp).state);
+          it.filled_rectangle(164, 150, 32, 28, id(col_header));
+          it.print(180, 155, id(font_title), id(col_white), TextAlign::TOP_CENTER, "-");
+          it.filled_rectangle(202, 150, 32, 28, id(col_header));
+          it.print(218, 155, id(font_title), id(col_white), TextAlign::TOP_CENTER, "+");
+
+          it.printf(8, 196, id(font_main), id(col_white), "Отогрев ТО: %.1f°C", id(hx_thaw_temp).state);
+          it.filled_rectangle(164, 188, 32, 28, id(col_header));
+          it.print(180, 193, id(font_title), id(col_white), TextAlign::TOP_CENTER, "-");
+          it.filled_rectangle(202, 188, 32, 28, id(col_header));
+          it.print(218, 193, id(font_title), id(col_white), TextAlign::TOP_CENTER, "+");
+
+          it.printf(8, 234, id(font_main), id(col_white), "Выбег насоса: %.0fм", id(pump_runon_min).state);
+          it.filled_rectangle(164, 226, 32, 28, id(col_header));
+          it.print(180, 231, id(font_title), id(col_white), TextAlign::TOP_CENTER, "-");
+          it.filled_rectangle(202, 226, 32, 28, id(col_header));
+          it.print(218, 231, id(font_title), id(col_white), TextAlign::TOP_CENTER, "+");
+
+          if (id(screen_timeout_sec).state <= 0) {
+            it.print(8, 272, id(font_main), id(col_white), "Сон экрана: ВЫКЛ");
+          } else {
+            it.printf(8, 272, id(font_main), id(col_white), "Сон экрана: %.0fс", id(screen_timeout_sec).state);
+          }
+          it.filled_rectangle(164, 264, 32, 28, id(col_header));
+          it.print(180, 269, id(font_title), id(col_white), TextAlign::TOP_CENTER, "-");
+          it.filled_rectangle(202, 264, 32, 28, id(col_header));
+          it.print(218, 269, id(font_title), id(col_white), TextAlign::TOP_CENTER, "+");
+
+      - id: page_service
+        lambda: |-
+          it.fill(id(col_bg));
+          it.filled_rectangle(0, 0, 240, 32, id(col_header));
+          it.print(8, 7, id(font_title), id(col_white), "СЕРВИС (4/4)");
+          it.filled_rectangle(166, 3, 70, 26, id(col_blue));
+          it.print(201, 8, id(font_small), id(col_white), TextAlign::TOP_CENTER, "МЕНЮ >");
+
+          it.filled_rectangle(6, 36, 228, 162, id(col_card));
+          it.printf(12, 40, id(font_small), id(col_white), "Проток (D32):    %s", id(flow_switch).state ? "ОК" : "НЕТ");
+          auto dr_col = id(dry_run_switch).state ? id(col_green) : id(col_red);
+          it.printf(12, 57, id(font_small), dr_col, "Сухой ход (D27): %s", id(dry_run_switch).state ? "ОК" : "АВАРИЯ");
+          auto hp_col = id(hp_pressure_switch).state ? id(col_green) : id(col_red);
+          it.printf(12, 74, id(font_small), hp_col, "Прессостат HP:   %s", id(hp_pressure_switch).state ? "НОРМА" : "АВАРИЯ");
+          auto lp_col = id(lp_pressure_switch).state ? id(col_green) : id(col_orange);
+          it.printf(12, 91, id(font_small), lp_col, "Прессостат LP:   %s", id(lp_pressure_switch).state ? "НОРМА" : "РАЗОМКНУТ");
+          it.printf(12, 108, id(font_small), id(col_white), "Блок ТТ (по T4): %s", id(boiler_block_active) ? "АКТИВЕН" : "НЕТ");
+          it.printf(12, 125, id(font_small), id(col_cyan), "Thi-A R:         %d Ом", id(thi_a_ohms));
+          it.printf(12, 142, id(font_small), id(col_gray), "IP: %s", id(esp_ip).state.c_str());
+          it.printf(12, 159, id(font_small), id(col_gray), "Touch: %d,%d (%d,%d)", id(last_raw_x), id(last_raw_y), id(last_scr_x), id(last_scr_y));
+
+          it.filled_rectangle(6, 204, 72, 42, id(relay_pump).state ? id(col_green) : id(col_header));
+          it.print(42, 218, id(font_small), id(relay_pump).state ? id(col_bg) : id(col_white), TextAlign::TOP_CENTER, "НАСОС");
+
+          it.filled_rectangle(84, 204, 72, 42, id(opto_mhi_enable).state ? id(col_green) : id(col_header));
+          it.print(120, 218, id(font_small), id(opto_mhi_enable).state ? id(col_bg) : id(col_white), TextAlign::TOP_CENTER, "ОПТО MHI");
+
+          it.filled_rectangle(162, 204, 72, 42, id(relay_tt_overheat).state ? id(col_red) : id(col_header));
+          it.print(198, 218, id(font_small), id(col_white), TextAlign::TOP_CENTER, "РЕЛЕ ТТК");
+
+          it.filled_rectangle(6, 252, 228, 52, id(col_blue));
+          it.print(120, 270, id(font_title), id(col_white), TextAlign::TOP_CENTER, "КАЛИБРОВКА ТАЧСКРИНА");
+
+      - id: page_calibrate
+        lambda: |-
+          it.fill(id(col_bg));
+          it.print(120, 12, id(font_title), id(col_white), TextAlign::TOP_CENTER, "КАЛИБРОВКА ТАЧСКРИНА");
+          int step = id(cal_step);
+          if (step < 0) step = 0;
+          if (step > 4) step = 4;
+          it.printf(120, 34, id(font_small), id(col_cyan), TextAlign::TOP_CENTER, "Точка %d из 5 (коснитесь креста)", step + 1);
+          it.printf(120, 275, id(font_small), id(col_gray), TextAlign::TOP_CENTER, "RAW: %d, %d", id(last_raw_x), id(last_raw_y));
+          int tx[5] = {20, 220, 220, 20, 120};
+          int ty[5] = {20, 20, 300, 300, 160};
+          int cx = tx[step];
+          int cy = ty[step];
+          it.line(cx - 14, cy, cx + 14, cy, id(col_red));
+          it.line(cx, cy - 14, cx, cy + 14, id(col_red));
+          it.circle(cx, cy, 8, id(col_white));
+touchscreen:
+  - platform: xpt2046
+    spi_id: spi_bus
+    cs_pin: GPIO21
+    data_rate: 1MHz
+    update_interval: 50ms
+    threshold: 300
+    calibration:
+      x_min: 0
+      x_max: 4095
+      y_min: 0
+      y_max: 4095
+    on_touch:
+      - if:
+          condition:
+            and:
+              - light.is_off: display_backlight
+              - lambda: 'return !id(cal_mode);'
+          then:
+            - script.execute: wake_screen
+          else:
+            - script.execute: wake_screen
+            - lambda: |-
+                int rx = touch.x_raw;
+                int ry = touch.y_raw;
+
+                if (rx <= 10 || ry <= 10 || rx >= 4085 || ry >= 4085) {
+                  return;
+                }
+
+                id(last_raw_x) = rx;
+                id(last_raw_y) = ry;
+                ESP_LOGI("touch_cal", "RAW touch: x=%d, y=%d", rx, ry);
+
+                auto page = id(main_display).get_active_page();
+
+                if (id(cal_mode) || page == id(page_calibrate)) {
+                  if (millis() - id(cal_last_ms) < 500) {
+                    return;
+                  }
+                  id(cal_last_ms) = millis();
+
+                  int step = id(cal_step);
+                  id(cal_p_raw_x)[step] = rx;
+                  id(cal_p_raw_y)[step] = ry;
+
+                  if (step < 4) {
+                    id(cal_step) = step + 1;
+                  } else {
+                    int dx_01 = abs(id(cal_p_raw_x)[1] - id(cal_p_raw_x)[0]);
+                    int dy_01 = abs(id(cal_p_raw_y)[1] - id(cal_p_raw_y)[0]);
+                    bool swap = (dy_01 > dx_01);
+                    id(cal_swap_xy) = swap;
+
+                    int px[4], py[4];
+                    for (int i = 0; i < 4; i++) {
+                      px[i] = swap ? id(cal_p_raw_y)[i] : id(cal_p_raw_x)[i];
+                      py[i] = swap ? id(cal_p_raw_x)[i] : id(cal_p_raw_y)[i];
+                    }
+
+                    float left_raw = (px[0] + px[3]) / 2.0f;
+                    float right_raw = (px[1] + px[2]) / 2.0f;
+                    float top_raw = (py[0] + py[1]) / 2.0f;
+                    float bot_raw = (py[2] + py[3]) / 2.0f;
+
+                    float x_step_per_px = (right_raw - left_raw) / 200.0f;
+                    float y_step_per_px = (bot_raw - top_raw) / 280.0f;
+
+                    id(cal_x_min) = (int)(left_raw - x_step_per_px * 20.0f);
+                    id(cal_x_max) = (int)(right_raw + x_step_per_px * 20.0f);
+                    id(cal_y_min) = (int)(top_raw - y_step_per_px * 20.0f);
+                    id(cal_y_max) = (int)(bot_raw + y_step_per_px * 20.0f);
+
+                    ESP_LOGI("touch_cal", "DONE: swap=%d, X=[%d..%d], Y=[%d..%d]",
+                             swap, id(cal_x_min), id(cal_x_max), id(cal_y_min), id(cal_y_max));
+
+                    id(cal_mode) = false;
+                    id(cal_step) = 0;
+                    id(main_display).show_page(id(page_service));
+                  }
+                  id(main_display).update();
+                  return;
+                }
+
+                int ux = id(cal_swap_xy) ? ry : rx;
+                int uy = id(cal_swap_xy) ? rx : ry;
+                int sx = 0, sy = 0;
+                if (id(cal_x_max) != id(cal_x_min)) {
+                  sx = (ux - id(cal_x_min)) * 240 / (id(cal_x_max) - id(cal_x_min));
+                }
+                if (id(cal_y_max) != id(cal_y_min)) {
+                  sy = (uy - id(cal_y_min)) * 320 / (id(cal_y_max) - id(cal_y_min));
+                }
+                if (sx < 0) sx = 0;
+                if (sx > 239) sx = 239;
+                if (sy < 0) sy = 0;
+                if (sy > 319) sy = 319;
+                id(last_scr_x) = sx;
+                id(last_scr_y) = sy;
+
+                if (sx >= 160 && sy <= 34) {
+                  if (page == id(page_main)) id(main_display).show_page(id(page_freon));
+                  else if (page == id(page_freon)) id(main_display).show_page(id(page_settings));
+                  else if (page == id(page_settings)) id(main_display).show_page(id(page_service));
+                  else id(main_display).show_page(id(page_main));
+                  id(main_display).update();
+                  return;
+                }
+
+                if (page == id(page_main)) {
+                  if (sy >= 256) {
+                    if (sx <= 60) {
+                      auto call = id(target_water_temp).make_call();
+                      call.set_value(id(target_water_temp).state - 0.5);
+                      call.perform();
+                    } else if (sx >= 180) {
+                      auto call = id(target_water_temp).make_call();
+                      call.set_value(id(target_water_temp).state + 0.5);
+                      call.perform();
+                    } else {
+                      if ((id(tt_overheat_active) || id(tt_sensor_fault)) && !id(tt_overheat_muted)) {
+                        id(tt_overheat_muted) = true;
+                        id(relay_tt_overheat).turn_off();
+                      } else if (id(alarm_active)) {
+                        id(alarm_active) = false;
+                        id(alarm_reason) = "НОРМА";
+                      } else if (id(system_running)) {
+                        id(master_enable).turn_off();
+                      } else {
+                        id(master_enable).turn_on();
+                      }
+                    }
+                  }
+                } else if (page == id(page_settings)) {
+                  if (sx >= 160) {
+                    bool is_plus = (sx >= 200);
+                    if (sy >= 34 && sy <= 68) {
+                      auto call = id(max_buffer_temp).make_call();
+                      call.set_value(id(max_buffer_temp).state + (is_plus ? 1.0 : -1.0));
+                      call.perform();
+                    } else if (sy >= 72 && sy <= 106) {
+                      auto call = id(tt_boiler_stop_temp).make_call();
+                      call.set_value(id(tt_boiler_stop_temp).state + (is_plus ? 1.0 : -1.0));
+                      call.perform();
+                    } else if (sy >= 110 && sy <= 144) {
+                      auto call = id(tt_boiler_alarm_temp).make_call();
+                      call.set_value(id(tt_boiler_alarm_temp).state + (is_plus ? 1.0 : -1.0));
+                      call.perform();
+                    } else if (sy >= 148 && sy <= 182) {
+                      auto call = id(freon_stop_temp).make_call();
+                      call.set_value(id(freon_stop_temp).state + (is_plus ? 1.0 : -1.0));
+                      call.perform();
+                    } else if (sy >= 186 && sy <= 220) {
+                      auto call = id(hx_thaw_temp).make_call();
+                      call.set_value(id(hx_thaw_temp).state + (is_plus ? 0.5 : -0.5));
+                      call.perform();
+                    } else if (sy >= 224 && sy <= 258) {
+                      auto call = id(pump_runon_min).make_call();
+                      call.set_value(id(pump_runon_min).state + (is_plus ? 1 : -1));
+                      call.perform();
+                    } else if (sy >= 262 && sy <= 296) {
+                      auto call = id(screen_timeout_sec).make_call();
+                      call.set_value(id(screen_timeout_sec).state + (is_plus ? 10 : -10));
+                      call.perform();
+                    }
+                  }
+                } else if (page == id(page_service)) {
+                  if (sy >= 200 && sy <= 248) {
+                    if (sx <= 80) {
+                      if (id(relay_pump).state) id(relay_pump).turn_off();
+                      else id(relay_pump).turn_on();
+                    } else if (sx <= 158) {
+                      if (id(opto_mhi_enable).state) id(opto_mhi_enable).turn_off();
+                      else id(opto_mhi_enable).turn_on();
+                    } else {
+                      if (id(relay_tt_overheat).state) id(relay_tt_overheat).turn_off();
+                      else id(relay_tt_overheat).turn_on();
+                    }
+                  } else if (sy >= 250) {
+                    id(start_calibration).execute();
+                  }
+                }
+            - component.update: main_display
+
